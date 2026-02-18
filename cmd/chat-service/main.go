@@ -1,3 +1,4 @@
+// Command chat-service is the entrypoint: it connects to MongoDB, sets up routes, and runs the HTTP server.
 package main
 
 import (
@@ -19,6 +20,7 @@ import (
 func main() {
 	ctx := context.Background()
 
+	// Read config from environment; use defaults if not set.
 	uri := os.Getenv("MONGODB_URI")
 	if uri == "" {
 		uri = "mongodb://localhost:27017"
@@ -28,6 +30,7 @@ func main() {
 		dbName = "chat"
 	}
 
+	// Connect to MongoDB. defer ensures we disconnect when main exits.
 	db, client, err := database.NewMongoDB(ctx, database.Config{URI: uri, Database: dbName})
 	if err != nil {
 		log.Fatalf("mongodb: %v", err)
@@ -38,9 +41,11 @@ func main() {
 		}
 	}()
 
+	// Create the chat repository (saves messages) and the WebSocket hub (broadcasts to clients).
 	chatRepo := repository.NewChatRepository(db)
 	hub := handler.NewHub(chatRepo)
 
+	// Register routes: /health for health checks, /ws for WebSocket.
 	r := mux.NewRouter()
 	r.HandleFunc("/health", handler.Health).Methods(http.MethodGet)
 	r.HandleFunc("/ws", hub.ServeWS)
@@ -54,6 +59,7 @@ func main() {
 
 	log.Println("chat-service listening on :8080 (GET /health, GET /ws?chat_id=&user_id=)")
 
+	// Block until we receive SIGINT (Ctrl+C) or SIGTERM; then shut down the server gracefully.
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit

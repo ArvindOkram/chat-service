@@ -1,4 +1,4 @@
-// Package repository (see also user.go) — ChatRepository is in this file.
+// Package repository: this file defines ChatRepository (chats and messages). See user.go for UserRepository.
 package repository
 
 import (
